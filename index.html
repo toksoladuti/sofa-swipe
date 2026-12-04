@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sofa Swipe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly showroom walk-round for two people, quick decisions, no fuss.
+   IDEA: a swatch tag hanging off each sofa: tap or swipe to sort the tags into piles.
+   PICTURE: the sofa photo itself, big, on showroom white, one card at a time.
+   COLOUR and TYPE: deep velvet plum, putty ground, coral for love; Fraunces names, Figtree everything else.
+   LAYOUT: phone-first single column, decision buttons pinned in thumb reach; pile as a grid on wide screens. */
+:root{color-scheme:light dark;--bg:light-dark(#ede7de,#1b1419);--card:light-dark(#fff,#2a2027);--ink:light-dark(#231a21,#f3ece6);--mute:light-dark(#6f6369,#b9aab2);--plum:light-dark(#4b2346,#d9a7cf);--plumbg:light-dark(#4b2346,#3a1c36);--love:#ff5b4d;--ok:light-dark(#b99b6b,#d6bb8e);--no:light-dark(#5f6b75,#9aa6b0);--line:light-dark(#d9d0c5,#3d3139)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.nm{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--love);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--plumbg);color:#fbf1f6;padding:calc(env(safe-area-inset-top) + 12px) max(4vw,16px) 0}
+.top .row{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto}
+.top h1{margin:0;font-size:24px;line-height:1.05;flex:1}
+.who{display:flex;align-items:center;gap:6px;font-size:14px;opacity:.95}
+.who input{width:9.5em;font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 10px}
+.who input::placeholder{color:rgba(255,255,255,.6)}
+.tabs{display:flex;gap:4px;max-width:1100px;margin:12px auto 0}
+.tabs button{flex:1;min-height:44px;padding:8px 6px;border-radius:12px 12px 0 0;color:#f0dbe9;font-weight:600;font-size:15px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs b{font-weight:700;opacity:.75;margin-left:4px}
+.note{max-width:1100px;margin:10px auto 0;padding:0 max(4vw,16px);font-size:14px;color:var(--mute)}
+.note.warn{color:var(--ink);background:light-dark(#fff3d6,#3b3220);border-radius:12px;padding:10px 14px}
+</style>
+<header class="top">
+  <div class="row">
+    <h1>Sofa swipe</h1>
+    <label class="who" id="whoBox" hidden><span>I'm</span><input id="who" maxlength="30" placeholder="your name" autocomplete="off"></label>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs" hidden>
+    <button role="tab" data-v="flick" aria-selected="true">To view<b id="cF"></b></button>
+    <button role="tab" data-v="pile" aria-selected="false">My pile<b id="cP"></b></button>
+    <button role="tab" data-v="gone" aria-selected="false">Hidden<b id="cG"></b></button>
+  </nav>
+</header>
+<p class="note" id="status" role="status" hidden></p>
+
+<style>
+.pick{max-width:560px;margin:8vh auto;padding:0 20px;text-align:center}
+.pick h2{font-size:34px;line-height:1.05;margin:0 0 10px}
+.pick p{color:var(--mute);margin:0 0 24px}
+.pick a{display:block;margin:12px 0;padding:16px;border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:18px;box-shadow:0 1px 0 var(--line)}
+</style>
+<section class="pick" id="pick" hidden>
+  <h2>Whose list is this?</h2>
+  <p>Each person has their own link, so your choices are kept separate. Pick yours and keep using that link.</p>
+  <a href="#person-1">I'm D</a>
+  <a href="#person-2">I'm T</a>
+</section>
+
+<style>
+.stage{max-width:560px;margin:0 auto;padding:12px 16px calc(120px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(40,10,35,.45),0 1px 0 var(--line);transition:transform .25s ease,opacity .25s ease;will-change:transform}
+.card.drag{transition:none}
+.ph{position:relative;background:#fff;aspect-ratio:16/10;touch-action:none;user-select:none;-webkit-user-select:none}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.stamp{position:absolute;top:14px;padding:6px 12px;border:3px solid;border-radius:10px;font-weight:700;font-size:20px;opacity:0;transform:rotate(-8deg);background:rgba(255,255,255,.85)}
+.stamp.l{right:14px;color:var(--love)}.stamp.n{left:14px;color:#5f6b75;transform:rotate(8deg)}.stamp.o{left:50%;top:auto;bottom:14px;translate:-50% 0;color:#9b7a45;transform:none}
+.info{padding:16px 18px 18px}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--plum);border:1px solid currentColor;border-radius:99px;padding:2px 10px;margin-bottom:8px}
+.nm{font-size:24px;line-height:1.12;margin:0 0 10px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:15px}
+.facts dt{color:var(--mute)}.facts dd{margin:0}
+.dims{font-variant-numeric:tabular-nums;white-space:nowrap}
+.link{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;color:var(--plum);font-weight:600}
+.pos{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);margin:0 4px 10px}
+.pos button{min-height:44px;padding:0 6px;color:var(--plum);font-weight:600}.pos .rstTop{color:var(--mute)}.pos .sendTop{color:var(--plum)}
+.done{text-align:center;padding:40px 20px}
+.done h2{font-size:30px;margin:0 0 8px}.done p{color:var(--mute)}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);display:flex;justify-content:center;gap:12px}
+.bar button{flex:1;max-width:170px;min-height:64px;border-radius:18px;font-weight:700;font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 8px 20px -12px rgba(0,0,0,.5)}
+.bar svg{width:24px;height:24px}
+.b-no{background:var(--card);color:var(--no)}.b-ok{background:var(--card);color:var(--ok)}.b-love{background:var(--love);color:#fff}
+.bar button:active{transform:scale(.96)}
+.hint{text-align:center;font-size:13px;color:var(--mute);margin:12px 0 0}
+</style>
+<main id="flick" class="stage" hidden>
+  <div class="pos"><span id="pos"></span><span><button id="sendTop" class="sendTop">Send my choices</button><button id="undo" hidden>Undo last</button><button class="rstTop" id="rstTop">Reset</button></span></div>
+  <div id="cardWrap"></div>
+  <p class="hint" id="hint">Swipe the photo right to like, left to dislike, up for okay.</p>
+</main>
+<nav class="bar" id="bar" hidden aria-label="Decide on this sofa">
+  <button class="b-no" data-s="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Dislike</button>
+  <button class="b-ok" data-s="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>Okay</button>
+  <button class="b-love" data-s="like"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.1 5.2 3 1.6-1.9 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>Like</button>
+</nav>
+
+<style>
+.list{max-width:1100px;margin:0 auto;padding:12px max(4vw,16px) 40px}
+.list h2{font-size:22px;margin:18px 0 10px;display:flex;align-items:baseline;gap:8px}
+.list h2 small{font-family:Figtree,sans-serif;font-size:14px;font-weight:500;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.mini{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 0 var(--line)}
+.mini .ph{aspect-ratio:16/9;touch-action:auto}
+.mini .info{padding:12px 14px 6px;flex:1}
+.mini .nm{font-size:18px;margin-bottom:6px}
+.mini .facts{font-size:14px}
+.acts{display:flex;gap:6px;padding:8px 10px 12px}
+.acts button{flex:1;min-height:44px;border-radius:12px;font-weight:600;font-size:14px;background:var(--bg)}
+.acts button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
+.acts .a-like{color:var(--love)}.acts .a-ok{color:var(--ok)}.acts .a-no{color:var(--no)}.acts .a-back{color:var(--plum)}
+.empty{color:var(--mute);padding:20px 0}
+</style>
+<style>
+.rstRow{text-align:center;margin:28px 0 8px}
+.send{min-height:44px;padding:0 18px;border-radius:12px;background:var(--plumbg);color:#fff;font-weight:700;font-size:15px;margin:4px}.send.big{min-height:54px;font-size:17px;margin:8px 0 4px}
+.rst{margin:4px;min-height:44px;padding:0 16px;border-radius:12px;color:var(--mute);font-weight:600;font-size:14px;border:1px solid var(--line)}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(20,8,18,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.box{background:var(--card);color:var(--ink);border-radius:20px;padding:22px;max-width:380px;width:100%;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.box h2{margin:0 0 8px;font-size:24px}.box p{margin:0 0 18px;color:var(--mute)}
+.box .btns{display:flex;gap:10px}.box .btns button{flex:1;min-height:48px;border-radius:14px;font-weight:700}
+.box .cancel{background:var(--bg)}.box .go{background:var(--plumbg);color:#fff}
+</style>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box"><h2 id="mTitle">Start again?</h2><p id="mText"></p>
+  <div class="btns"><button class="cancel" id="mNo">Keep my choices</button><button class="go" id="mYes">Reset</button></div></div>
+</div>
+<style>
+.shr .opts{display:grid;gap:10px;margin-top:4px}
+.shr .opts a,.shr .opts button{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:700;text-decoration:none;background:var(--bg);color:var(--ink)}
+.shr .opts .primary{background:var(--plumbg);color:#fff}
+.shr .opts .wa{background:#1f8f4e;color:#fff}
+.shr pre{max-height:22vh;overflow:auto;background:var(--bg);border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap;margin:0 0 12px}
+.shr .x{display:block;margin:12px auto 0;min-height:44px;color:var(--mute);font-weight:600}
+</style>
+<div class="modal" id="shareM" hidden role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="box shr"><h2 id="sTitle">Send my choices</h2>
+  <p id="sText">Pick how to send them. The message lists everything you've chosen so far.</p>
+  <pre id="sPrev"></pre>
+  <div class="opts">
+    <button class="primary" id="sNative" hidden>Share…</button>
+    <a id="sMail" href="#">Email</a>
+    <a class="wa" id="sWa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    <button id="sCopy">Copy to paste anywhere</button>
+  </div>
+  <button class="x" id="sClose">Close</button></div>
+</div>
+<section id="pile" class="list" hidden></section>
+<section id="gone" class="list" hidden></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let SOFAS=[],byId={},key='',state={name:'',v:{}},view='flick',lastAct=null,dbRef=null,db=null,mode='local',unsub=null,loadTimer=null;
+let saving=false,dirty=false,saveTimer=null,pending=false;
+
+const NAMES={'person-1':'D','person-2':'T'};
+const status=(t,warn)=>{const s=$('status');s.textContent=t||'';s.className='note'+(warn?' warn':'');s.hidden=!t};
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const clean=d=>{const o={name:typeof d?.name==='string'&&d.name.trim()?d.name.slice(0,30):(NAMES[key]||''),v:{}};const v=d&&typeof d.v==='object'&&d.v?d.v:{};for(const k in v){const e=v[k];if(byId[k]&&e&&['like','ok','no'].includes(e.s)&&typeof e.t==='number')o.v[k]={s:e.s,t:e.t}}return o};
+
+function queueSave(){lsSet('sofa-swipe-'+key,state);if(mode!=='db')return;pending=true;clearTimeout(saveTimer);saveTimer=setTimeout(flush,350)}
+async function flush(){dirty=true;if(saving)return;saving=true;
+  while(dirty){dirty=false;const body=JSON.parse(JSON.stringify(state));
+    try{await dbRef.set(body)}catch(e){
+      if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await dbRef.set(body);continue}catch(e2){}}
+      if(e&&e.code==='quota_exceeded'){status('Saving is full on this page, so choices are only kept in this browser for now.',true)}
+      else status('Your choices could not be saved to your link, so they are only kept in this browser. Ask the page owner to share it with you as a Contributor.',true);
+      mode='local';break}}
+  saving=false;pending=false}
+
+function decide(id,s){const prev=state.v[id]?{...state.v[id]}:null;lastAct={id,prev};state.v[id]={s,t:Date.now()};queueSave();render()}
+function undo(){if(!lastAct)return;const {id,prev}=lastAct;if(prev)state.v[id]=prev;else delete state.v[id];lastAct=null;queueSave();render()}
+function unrate(id){lastAct={id,prev:{...state.v[id]}};delete state.v[id];queueSave();render()}
+
+const dimsTxt=s=>s.w?`${s.w} × ${s.h} × ${s.d} cm`:(s.r==='Sofology'?'No size chosen':'Not listed by retailer');
+const facts=s=>`<dl class="facts">${s.f?`<dt>Fabric</dt><dd>${esc(s.f)}</dd>`:''}<dt>W × H × D</dt><dd class="dims">${esc(dimsTxt(s))}</dd></dl>`;
+const safeUrl=u=>/^https:\/\//.test(u)?u:'#';
+
+function lists(){const todo=[],like=[],ok=[],no=[];
+  for(const s of SOFAS){const e=state.v[s.id];if(!e)todo.push(s);else({like,ok,no})[e.s].push(s)}
+  like.sort((a,b)=>state.v[b.id].t-state.v[a.id].t);ok.sort((a,b)=>state.v[a.id].t-state.v[b.id].t);no.sort((a,b)=>state.v[b.id].t-state.v[a.id].t);
+  return {todo,like,ok,no}}
+
+function render(){const L=lists();
+  $('cF').textContent=L.todo.length;$('cP').textContent=L.like.length+L.ok.length;$('cG').textContent=L.no.length;
+  for(const b of $('tabs').children)b.setAttribute('aria-selected',b.dataset.v===view);
+  $('flick').hidden=view!=='flick';$('pile').hidden=view!=='pile';$('gone').hidden=view!=='gone';
+  $('undo').hidden=!lastAct;$('rstTop').hidden=!Object.keys(state.v).length;
+  const cur=L.todo[0];$('bar').hidden=view!=='flick'||!cur;
+  if(view==='flick'){
+    $('pos').textContent=cur?`${SOFAS.length-L.todo.length+1} of ${SOFAS.length}`:`All ${SOFAS.length} viewed`;
+    $('hint').hidden=!cur;
+    $('cardWrap').innerHTML=cur?`<article class="card" id="card" data-id="${cur.id}"><div class="ph" id="ph"><img src="${esc(cur.i)}" alt="${esc(cur.n)}" draggable="false"><span class="stamp l">LIKE</span><span class="stamp n">NOPE</span><span class="stamp o">OKAY</span></div><div class="info"><span class="tag">${esc(cur.r)}</span><h2 class="nm">${esc(cur.n)}</h2>${facts(cur)}<a class="link" href="${esc(safeUrl(cur.u))}" target="_blank" rel="noopener">See it on ${esc(cur.r)} ↗</a></div></article>`
+      :`<div class="done"><h2>That's every sofa</h2><p>You liked ${L.like.length}, found ${L.ok.length} okay and hid ${L.no.length}.</p><button class="send big">Send my choices</button><br><button class="link" id="toPile">Go to my pile →</button></div>`;
+    if(cur){bindSwipe();const nx=L.todo[1];if(nx){const im=new Image();im.src=nx.i}}
+  }
+  if(view==='pile'){$('pile').innerHTML=sec('Liked',L.like,'Newest likes first','Nothing liked yet.')+sec("Okay, don't mind",L.ok,'Newest at the bottom','Nothing marked okay yet.')+RST}
+  if(view==='gone'){$('gone').innerHTML=sec('Hidden',L.no,'Disliked sofas. Bring any of them back here.','Nothing hidden.',true)+RST}
+}
+const RST='<p class="rstRow"><button class="send">Send my choices</button> <button class="rst">Reset all my choices</button></p>';
+function sec(t,arr,sub,empty,gone){return `<h2>${t} <small>${arr.length} · ${sub}</small></h2>`+(arr.length?`<div class="grid">${arr.map(s=>mini(s,gone)).join('')}</div>`:`<p class="empty">${empty}</p>`)}
+function mini(s,gone){const cur=state.v[s.id]?.s;
+  const b=(cls,act,lab)=>`<button class="${cls}" data-id="${s.id}" data-a="${act}" aria-pressed="${cur===act}">${lab}</button>`;
+  return `<article class="mini"><div class="ph"><img src="${esc(s.i)}" alt="${esc(s.n)}" loading="lazy"></div><div class="info"><span class="tag">${esc(s.r)}</span><h3 class="nm">${esc(s.n)}</h3>${facts(s)}<a class="link" href="${esc(safeUrl(s.u))}" target="_blank" rel="noopener">See it ↗</a></div><div class="acts">${b('a-like','like','Like')}${b('a-ok','ok','Okay')}${gone?b('a-back','back','View again'):b('a-no','no','Hide')}</div></article>`}
+
+function bindSwipe(){const card=$('card'),ph=$('ph');let x0=0,y0=0,dx=0,dy=0,on=false;
+  const st=card.querySelectorAll('.stamp');
+  ph.addEventListener('pointerdown',e=>{on=true;x0=e.clientX;y0=e.clientY;dx=dy=0;card.classList.add('drag');ph.setPointerCapture(e.pointerId)});
+  ph.addEventListener('pointermove',e=>{if(!on)return;dx=e.clientX-x0;dy=e.clientY-y0;card.style.transform=`translate(${dx}px,${Math.min(dy,0)}px) rotate(${dx/18}deg)`;
+    st[0].style.opacity=Math.max(0,dx/100);st[1].style.opacity=Math.max(0,-dx/100);st[2].style.opacity=Math.abs(dx)<60?Math.max(0,-dy/100):0});
+  const end=()=>{if(!on)return;on=false;card.classList.remove('drag');
+    const s=dx>90?'like':dx<-90?'no':(dy<-90&&Math.abs(dx)<60)?'ok':null;
+    if(s)fling(s);else{card.style.transform='';st.forEach(x=>x.style.opacity=0)}};
+  ph.addEventListener('pointerup',end);ph.addEventListener('pointercancel',end)}
+function fling(s){const card=$('card');if(!card)return;const id=+card.dataset.id;
+  card.style.transform=s==='like'?'translate(120%,0) rotate(18deg)':s==='no'?'translate(-120%,0) rotate(-18deg)':'translate(0,-110%)';card.style.opacity='0';
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;setTimeout(()=>decide(id,s),reduce?0:220)}
+
+$('bar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)fling(b.dataset.s)});
+$('undo').addEventListener('click',undo);
+$('flick').addEventListener('click',e=>{if(e.target.id==='toPile'){view='pile';render()}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;render();scrollTo(0,0)}});
+for(const sct of [$('pile'),$('gone')])sct.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const id=+b.dataset.id;
+  if(b.dataset.a==='back')unrate(id);else decide(id,b.dataset.a)});
+addEventListener('keydown',e=>{if(!$('modal').hidden||!$('shareM').hidden||view!=='flick'||e.target.tagName==='INPUT'||!$('card'))return;
+  if(e.key==='ArrowRight')fling('like');else if(e.key==='ArrowLeft')fling('no');else if(e.key==='ArrowUp')fling('ok');else if(e.key==='z'||e.key==='u')undo()});
+let nameT;$('who').addEventListener('input',e=>{state.name=e.target.value.slice(0,30);clearTimeout(nameT);nameT=setTimeout(queueSave,600)});
+
+async function open(){
+  const h=decodeURIComponent(location.hash.slice(1)).toLowerCase();
+    if(!/^[a-z0-9-]{1,40}$/.test(h)){key='';$('pick').hidden=false;$('tabs').hidden=$('whoBox').hidden=true;$('flick').hidden=$('pile').hidden=$('gone').hidden=$('bar').hidden=true;status('');return}
+  key=h;$('pick').hidden=true;$('tabs').hidden=$('whoBox').hidden=false;lastAct=null;view='flick';
+  state=clean(lsGet('sofa-swipe-'+key));$('who').value=state.name;render();
+  mode='local';status('');}
+addEventListener('hashchange',open);
+function summary(){const L=lists(),who=state.name||NAMES[key]||key;const d=new Date();
+  const line=s=>`- ${s.n} (${s.r})${s.w?`, ${s.w}×${s.h}×${s.d} cm`:''}`;
+  const part=(t,a)=>a.length?`\n${t} (${a.length})\n`+a.map(line).join('\n')+'\n':`\n${t} (0)\n`;
+  const code='SS1:'+key+':L'+L.like.map(s=>s.id).join('.')+':O'+L.ok.map(s=>s.id).join('.')+':N'+L.no.map(s=>s.id).join('.');
+  return `Sofa Swipe – ${who}'s choices (${d.toLocaleDateString('en-GB')})\nViewed ${SOFAS.length-L.todo.length} of ${SOFAS.length}\n`
+    +part('LIKED',L.like)+part('OKAY / DON\'T MIND',L.ok)+part('DISLIKED',L.no)+`\nNot viewed yet: ${L.todo.length}\n\nCode for the report: ${code}`}
+function openShare(){const txt=summary(),who=state.name||NAMES[key]||'';const subj=`Sofa choices – ${who}`;
+  $('sPrev').textContent=txt;
+  $('sMail').href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(txt);
+  $('sWa').href='https://wa.me/?text='+encodeURIComponent(txt);
+  $('sNative').hidden=!navigator.share;$('sCopy').textContent='Copy to paste anywhere';
+  $('shareM').hidden=false;(navigator.share?$('sNative'):$('sMail')).focus()}
+document.addEventListener('click',e=>{if(e.target.closest('.send,#sendTop'))openShare()});
+$('sNative').addEventListener('click',async()=>{try{await navigator.share({title:'Sofa choices',text:summary()})}catch(e){}});
+$('sCopy').addEventListener('click',async()=>{const t=summary();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){
+  const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch(e2){}ta.remove()}
+  $('sCopy').textContent=ok?'Copied – now paste it into a message':'Copy didn’t work – select the text above instead'});
+$('sClose').addEventListener('click',()=>$('shareM').hidden=true);
+$('shareM').addEventListener('click',e=>{if(e.target.id==='shareM')$('shareM').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('shareM').hidden=true});
+function askReset(){const n=Object.keys(state.v).length;if(!n)return;
+  $('mText').textContent=`This clears all ${n} of your choices on this list and starts you again from the first sofa. It can't be undone.`;
+  $('modal').hidden=false;$('mNo').focus()}
+function closeModal(){$('modal').hidden=true}
+document.addEventListener('click',e=>{if(e.target.closest('.rst,#rstTop'))askReset()});
+$('mNo').addEventListener('click',closeModal);
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden)closeModal()});
+$('mYes').addEventListener('click',()=>{state={name:state.name,v:{}};lastAct=null;closeModal();view='flick';queueSave();render();scrollTo(0,0)});
+
+fetch('sofas.json').then(r=>r.json()).then(d=>{SOFAS=d;byId=Object.fromEntries(d.map(s=>[s.id,s]));open()})
+  .catch(()=>status('The sofa list didn’t load. Refresh the page to try again.',true));
+}
+</script>
+</body>
+</html>
